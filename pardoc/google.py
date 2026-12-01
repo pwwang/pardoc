@@ -18,7 +18,7 @@ class GoogleTransformer(Transformer):
     def ITEM(self, line):
         """Parse the item name, type and description"""
         match = re.match(
-            r"^([A-Za-z_\*][\w_\*]*)(?:\s*\(([^\)]+)\))?\s*:\s*(.+)", str(line)
+            r"^([A-Za-z_\*][\w_\.\*]*)(?:\s*\(([^\)]+)\))?\s*:\s*(.+)", str(line)
         )
 
         parsed = ParsedItem(match.group(1), match.group(2), match.group(3), [])
@@ -64,7 +64,7 @@ class GoogleParser(Parser):
 
     def _preprocess(self, text):
         lines = text.splitlines()
-        if not lines:
+        if not text.strip():
             return "\n"
         first_line = lines.pop(0)
         lines = textwrap.dedent("\n".join(lines)).splitlines()

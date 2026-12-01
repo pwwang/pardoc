@@ -134,9 +134,9 @@ ParsedSection(title=Raises)
 
 ```python
 from pardoc import google_parser, numpy_parser
-parsed = google_parser(docstring)
+parsed = google_parser.parse(docstring)
 # or
-parsed = numpy_parser(docstring)
+parsed = numpy_parser.parse(docstring)
 ```
 
 ### Parsing an unknown style docstring

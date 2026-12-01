@@ -320,9 +320,12 @@ ParsedSection(title=SUMMARY)
 def test_empty():
     pardoc.google_parser._cached.clear()
     parsed = pardoc.google_parser.parse('')
-    assert parsed is list(pardoc.google_parser._cached.values())[0]
+    cached = list(pardoc.google_parser._cached.values())[0]
+    assert parsed == cached
+    assert parsed is not cached
     parsed2 = pardoc.google_parser.parse('')
-    assert parsed is parsed2
+    assert parsed == parsed2
+    assert parsed is not parsed2
     assert len(parsed) == 0
 
 def test_dup_section():

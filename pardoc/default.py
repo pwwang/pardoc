@@ -1,4 +1,6 @@
 """Abstract parsing class"""
+from collections import OrderedDict
+import copy
 import hashlib
 from lark import Lark, v_args, Transformer as LarkTransformer
 from lark.indenter import Indenter as LarkIndenter
@@ -151,9 +153,23 @@ class Parser:
         "ParsedSection": "_format_section",
     }
     POSTLEX = Indenter
+    CACHE_MAXSIZE = 128
 
     def __init__(self):
-        self._cached = {}
+        self._cached = OrderedDict()
+        self._lark = None
+
+    def _get_lark(self):
+        """The compiled Lark parser, built once per parser instance.
+
+        Building it costs ~8.8 ms, against ~0.05 ms to parse a typical
+        docstring, so rebuilding it on every call dominated parse time.
+        """
+        if self._lark is None:
+            self._lark = Lark(
+                self.GRAMMER, parser="lalr", postlex=self.POSTLEX()
+            )
+        return self._lark
 
     def _format_para(
         self, elem, indent, leading_empty_line=True, indent_base=INDENT_BASE
@@ -419,9 +435,7 @@ class Parser:
             sections = Parsed()
         else:
             if self.POSTLEX:
-                parser = Lark(
-                    self.GRAMMER, parser="lalr", postlex=self.POSTLEX()
-                )
+                parser = self._get_lark()
             else:  # pragma: no cover
                 parser = Lark(self.GRAMMER, parser="lalr")
             tree = parser.parse(preprocessed)
@@ -451,12 +465,16 @@ class Parser:
 
         cache_key = hashlib.sha256(str(preprocessed).encode()).hexdigest()
         if cache_key in self._cached:
-            return self._cached[cache_key]
+            self._cached.move_to_end(cache_key)
+            return copy.deepcopy(self._cached[cache_key])
 
         parsed = self._parse(preprocessed)
-        self._cached[cache_key] = parsed
+        if self.CACHE_MAXSIZE > 0:
+            while len(self._cached) >= self.CACHE_MAXSIZE:
+                self._cached.popitem(last=False)
+            self._cached[cache_key] = parsed
 
-        return parsed
+        return copy.deepcopy(parsed)
 
     def _format(self, parsed, indent="", indent_base=INDENT_BASE):
         """Format the parsed object
@@ -513,10 +531,20 @@ class Parser:
 
         Args:
             text_or_parsed (str|Parsed): The parsed object or the docstring
+            to (str): Target format, either 'text' or 'markdown'
 
         Return:
             str: The formatted docstring
+
+        Raises:
+            ValueError: If `to` is not 'text' or 'markdown'
         """
+        if to not in ("text", "markdown"):
+            raise ValueError(
+                f"Unsupported format target: {to!r}. "
+                "Expected 'text' or 'markdown'."
+            )
+
         if isinstance(text_or_parsed, str):
             parsed = self.parse(text_or_parsed)
         else:

@@ -243,9 +243,12 @@ def test_codeblock():
 def test_empty():
     pardoc.liquidpy_parser._cached.clear()
     parsed = pardoc.liquidpy_parser.parse('')
-    assert parsed is list(pardoc.liquidpy_parser._cached.values())[0]
+    cached = list(pardoc.liquidpy_parser._cached.values())[0]
+    assert parsed == cached
+    assert parsed is not cached
     parsed2 = pardoc.liquidpy_parser.parse('')
-    assert parsed is parsed2
+    assert parsed == parsed2
+    assert parsed is not parsed2
     assert len(parsed) == 1
     assert not parsed.API
 

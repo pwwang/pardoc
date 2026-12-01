@@ -19,9 +19,10 @@ class NumpyTransformer(Transformer):
     def ITEM(self, line):
         """Parse the item name, type and description"""
         match = re.match(
-            r"^(\*{1,2}[\w_]+|[A-Za-z_][\w_]*)\s*:\s*([A-Za-z_][\w ,\[\]]*)$",
+            r"^(\*{1,2}[\w_\.]+|[A-Za-z_][\w_\.]*)"
+            r"\s*:\s*([A-Za-z_][\w ,\[\]]*)$",
             str(line),
-        ) or re.match(r"^([A-Za-z_][\w ,\[\]]*)(\s*)$", str(line))
+        ) or re.match(r"^([A-Za-z_][\w_\. ,\[\]]*)(\s*)$", str(line))
         item_name = match.group(1)
         item_type = match.group(2)
 
@@ -60,12 +61,9 @@ class NumpyParser(Parser):
         codeblock: _CODETAG LANG? _NL _INDENT? paragraph+ _DEDENT? _CODETAG _NL?
         !para_line: /.+/ _NL
 
-        %import common.CNAME -> NAME
         %import common.WS_INLINE
         %import common.CR -> _CR
         %import common.LF -> _LF
-        %import common.WS_INLINE
-        %import common.NEWLINE -> _NEWLINE
         %declare _INDENT _DEDENT
         %ignore WS_INLINE
 
@@ -81,7 +79,7 @@ class NumpyParser(Parser):
 
     def _preprocess(self, text):
         lines = text.splitlines()
-        if not lines:
+        if not text.strip():
             return "\n"
         first_line = lines.pop(0)
         lines = textwrap.dedent("\n".join(lines)).splitlines()

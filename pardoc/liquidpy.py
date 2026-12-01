@@ -1,8 +1,8 @@
-"""Google style docstring parser"""
+"""Liquidpy style docstring parser"""
 
 import re
 import textwrap
-from lark import Lark, v_args
+from lark import v_args
 from .default import SUMMARY, INDENT_BASE, Parser, Transformer
 from .parsed import (
     ParsedItem,
@@ -20,9 +20,9 @@ class LiquidpyTransformer(Transformer):
     def ITEM(self, line):
         """Parse the item name, type and description"""
         match = re.match(
-            r"^([A-Za-z_\*][\w_\*]*)(?:\s*\(([^\)]+)\))?\s*:\s*(.+)", str(line)
+            r"^([A-Za-z_\*][\w_\.\*]*)(?:\s*\(([^\)]+)\))?\s*:\s*(.+)", str(line)
         ) or re.match(
-            r"^\(\s*([A-Za-z_\*][\w_\*]*)\s*\)(\s*):\s*(.+)", str(line)
+            r"^\(\s*([A-Za-z_\*][\w_\.\*]*)\s*\)(\s*):\s*(.+)", str(line)
         )
         item_name = match.group(1)
         item_type = match.group(2)
@@ -79,7 +79,7 @@ class LiquidpyParser(Parser):
 
     def _preprocess(self, text):
         lines = text.splitlines()
-        if not lines:
+        if not text.strip():
             return "\n", False
         first_line = lines.pop(0)
         lines = textwrap.dedent("\n".join(lines)).splitlines()
@@ -87,6 +87,8 @@ class LiquidpyParser(Parser):
         api = first_line == "@API"
         if not first_line or api:
             first_line = "" if not lines else lines.pop(0)
+        if not first_line.strip() and not lines:
+            return "\n", api
 
         preprocessed = ["@" + SUMMARY + ":", INDENT_BASE + first_line]
 
@@ -106,7 +108,7 @@ class LiquidpyParser(Parser):
         if preprocessed == "\n":
             sections = Parsed()
         else:
-            parser = Lark(self.GRAMMER, parser="lalr", postlex=self.POSTLEX())
+            parser = self._get_lark()
             tree = parser.parse(preprocessed)
             sections = self.TRANSFORMER.transform(tree)
             if isinstance(sections, ParsedSection):
