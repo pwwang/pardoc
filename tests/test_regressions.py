@@ -137,3 +137,30 @@ def test_format_rejects_unknown_target(target):
     """format() should fail loudly on unknown targets instead of markdown."""
     with pytest.raises(ValueError, match="Unsupported format target"):
         pardoc.google_parser.format("Summary", to=target)
+
+
+def test_concrete_parsers_override_format_section():
+    """Parser._format_section is an abstract stub returning None.
+
+    Every concrete parser must override it, or format() emitted None.
+    Pin that so a future parser cannot silently inherit the stub.
+    """
+    from pardoc.default import Parser
+    from pardoc.google import GoogleParser
+    from pardoc.numpy import NumpyParser
+    from pardoc.liquidpy import LiquidpyParser
+    from pardoc import google_parser, numpy_parser, liquidpy_parser
+
+    assert Parser()._format_section(None, "") is None, (
+        "the base stub is expected to return None; if it now raises, "
+        "update this test and drop the override assertion"
+    )
+    for cls, instance in (
+        (GoogleParser, google_parser),
+        (NumpyParser, numpy_parser),
+        (LiquidpyParser, liquidpy_parser),
+    ):
+        assert cls._format_section is not Parser._format_section, (
+            f"{cls.__name__} does not override _format_section"
+        )
+        assert type(instance)._format_section is not Parser._format_section
