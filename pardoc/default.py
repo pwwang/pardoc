@@ -1,4 +1,6 @@
 """Abstract parsing class"""
+from collections import OrderedDict
+import copy
 import hashlib
 from lark import Lark, v_args, Transformer as LarkTransformer
 from lark.indenter import Indenter as LarkIndenter
@@ -151,9 +153,10 @@ class Parser:
         "ParsedSection": "_format_section",
     }
     POSTLEX = Indenter
+    CACHE_MAXSIZE = 128
 
     def __init__(self):
-        self._cached = {}
+        self._cached = OrderedDict()
         self._lark = None
 
     def _get_lark(self):
@@ -462,12 +465,16 @@ class Parser:
 
         cache_key = hashlib.sha256(str(preprocessed).encode()).hexdigest()
         if cache_key in self._cached:
-            return self._cached[cache_key]
+            self._cached.move_to_end(cache_key)
+            return copy.deepcopy(self._cached[cache_key])
 
         parsed = self._parse(preprocessed)
-        self._cached[cache_key] = parsed
+        if self.CACHE_MAXSIZE > 0:
+            while len(self._cached) >= self.CACHE_MAXSIZE:
+                self._cached.popitem(last=False)
+            self._cached[cache_key] = parsed
 
-        return parsed
+        return copy.deepcopy(parsed)
 
     def _format(self, parsed, indent="", indent_base=INDENT_BASE):
         """Format the parsed object

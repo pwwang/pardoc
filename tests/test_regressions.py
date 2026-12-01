@@ -54,3 +54,79 @@ def test_liquidpy_api_header_only():
     parsed = pardoc.liquidpy_parser.parse("@API")
     assert parsed.API
     assert list(parsed.keys()) == ["API"]
+
+
+@pytest.mark.parametrize("style", sorted(DOTTED))
+def test_cache_isolated_from_caller_mutation(style):
+    """Mutating a returned Parsed object must not poison the cache."""
+    parser_cls = type(DOTTED[style][0])
+    parser = parser_cls()
+    doc = DOTTED[style][1]
+
+    p1 = parser.parse(doc)
+    p1.SUMMARY.section.append("INJECTED")
+    p1.Args.section[0].more.append("INJECTED")
+    p1["EXTRA"] = "INJECTED"
+
+    p2 = parser.parse(doc)
+    assert "INJECTED" not in p2.SUMMARY.section
+    assert "INJECTED" not in p2.Args.section[0].more
+    assert "EXTRA" not in p2
+
+    p2.SUMMARY.section.append("INJECTED_2")
+    p3 = parser.parse(doc)
+    assert "INJECTED_2" not in p3.SUMMARY.section
+
+
+def test_cache_reuses_entry_and_evicts_lru():
+    """Cache hits avoid _parse, refresh recency, and evict LRU entries."""
+    from pardoc.google import GoogleParser
+
+    parser = GoogleParser()
+    parser.CACHE_MAXSIZE = 2
+    orig_parse = parser._parse
+    calls = []
+
+    def counting_parse(text):
+        calls.append(text)
+        return orig_parse(text)
+
+    parser._parse = counting_parse
+
+    parser.parse("Doc 1")
+    parser.parse("Doc 2")
+    assert len(calls) == 2
+
+    # Hit on Doc 1 refreshes it so Doc 2 becomes least recently used.
+    parser.parse("Doc 1")
+    assert len(calls) == 2
+
+    parser.parse("Doc 3")
+    assert len(parser._cached) == 2
+    assert len(calls) == 3
+
+    parser.parse("Doc 1")
+    assert len(calls) == 3
+
+    parser.parse("Doc 2")
+    assert len(calls) == 4
+
+
+def test_cache_default_bound_and_disabled():
+    """Default cache stays bounded at CACHE_MAXSIZE; 0 disables caching."""
+    from pardoc.google import GoogleParser
+
+    parser = GoogleParser()
+    for i in range(parser.CACHE_MAXSIZE + 5):
+        parser.parse(f"Doc {i}")
+    assert len(parser._cached) == parser.CACHE_MAXSIZE
+
+    uncached = GoogleParser()
+    uncached.CACHE_MAXSIZE = 0
+    orig_parse = uncached._parse
+    calls = []
+    uncached._parse = lambda text: (calls.append(1), orig_parse(text))[1]
+    uncached.parse("Doc A")
+    uncached.parse("Doc A")
+    assert len(uncached._cached) == 0
+    assert len(calls) == 2
