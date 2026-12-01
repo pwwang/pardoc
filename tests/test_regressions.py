@@ -4,7 +4,11 @@ import pardoc
 
 
 DOTTED = {
-    "google": (pardoc.google_parser, "S\n\nArgs:\n    param.one: desc\n", "desc"),
+    "google": (
+        pardoc.google_parser,
+        "S\n\nArgs:\n    param.one: desc\n",
+        "desc",
+    ),
     "numpy": (
         pardoc.numpy_parser,
         "S\n\nArgs\n----\nparam.one: int\n    desc\n",
@@ -33,7 +37,7 @@ def test_dotted_item_name(style):
 @pytest.mark.parametrize("style", ["google", "numpy", "liquidpy"])
 @pytest.mark.parametrize("doc", ["", "   ", "\n\n\n"])
 def test_blank_docstring(style, doc):
-    """Whitespace-only docstrings parsed as empty, not a Lark UnexpectedToken."""
+    """Whitespace-only docstrings parsed as empty, not as UnexpectedToken."""
     parser = getattr(pardoc, f"{style}_parser")
     parser._cached.clear()
     parsed = parser.parse(doc)
