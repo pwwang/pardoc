@@ -130,3 +130,10 @@ def test_cache_default_bound_and_disabled():
     uncached.parse("Doc A")
     assert len(uncached._cached) == 0
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("target", ["html", "md", "rst", "", None])
+def test_format_rejects_unknown_target(target):
+    """format() should fail loudly on unknown targets instead of markdown."""
+    with pytest.raises(ValueError, match="Unsupported format target"):
+        pardoc.google_parser.format("Summary", to=target)

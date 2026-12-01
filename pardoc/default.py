@@ -531,10 +531,20 @@ class Parser:
 
         Args:
             text_or_parsed (str|Parsed): The parsed object or the docstring
+            to (str): Target format, either 'text' or 'markdown'
 
         Return:
             str: The formatted docstring
+
+        Raises:
+            ValueError: If `to` is not 'text' or 'markdown'
         """
+        if to not in ("text", "markdown"):
+            raise ValueError(
+                f"Unsupported format target: {to!r}. "
+                "Expected 'text' or 'markdown'."
+            )
+
         if isinstance(text_or_parsed, str):
             parsed = self.parse(text_or_parsed)
         else:
