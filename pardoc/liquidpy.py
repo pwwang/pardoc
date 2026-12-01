@@ -2,7 +2,7 @@
 
 import re
 import textwrap
-from lark import Lark, v_args
+from lark import v_args
 from .default import SUMMARY, INDENT_BASE, Parser, Transformer
 from .parsed import (
     ParsedItem,
@@ -108,7 +108,7 @@ class LiquidpyParser(Parser):
         if preprocessed == "\n":
             sections = Parsed()
         else:
-            parser = Lark(self.GRAMMER, parser="lalr", postlex=self.POSTLEX())
+            parser = self._get_lark()
             tree = parser.parse(preprocessed)
             sections = self.TRANSFORMER.transform(tree)
             if isinstance(sections, ParsedSection):
